@@ -1,8 +1,8 @@
 name: Korsche Sync
 
 on:
-  schedule:
-    - cron: '0 0 * * *'  # Runs once a day at midnight
+  # schedule:
+  #   - cron: '0 0 * * *'  # Runs once a day at midnight
   workflow_dispatch:  # Allows manual trigger
 
 jobs:
