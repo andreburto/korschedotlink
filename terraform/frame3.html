@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Frame</title>
+  <style>
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
+    #frame { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); display: block; }
+    #msg { position: fixed; inset: 0; display: grid; place-items: center; color: #ccc; font: 16px sans-serif; }
+    #msg[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <img id="frame" alt="">
+  <div id="msg">Loading…</div>
+  <script>
+    const BASE = "https://korsche.link/";
+    const COOKIE_NAME = "IMAGE_CYCLE_COUNT";
+
+    const img = document.getElementById("frame");
+    const msg = document.getElementById("msg");
+
+    function getDocumentSize() {
+      return { w: window.outerWidth, h: window.outerHeight };
+    }
+
+    function orientation(w, h) {
+      return w >= h ? "landscape" : "portrait";
+    }
+
+    function getCookie(name) {
+      const prefix = name + "=";
+      const entry = document.cookie.split("; ").find(c => c.startsWith(prefix));
+      return entry ? decodeURIComponent(entry.slice(prefix.length)) : null;
+    }
+
+    function setCookie(name, value) {
+      document.cookie = `${name}=${encodeURIComponent(value)}; max-age=31536000; path=/; SameSite=Lax`;
+    }
+
+    // No cookie: start at 0. Cookie found: increment, wrapping back to 0 past the last index.
+    function nextIndex(length) {
+      const stored = getCookie(COOKIE_NAME);
+      let index = 0;
+      if (stored !== null) {
+        const parsed = parseInt(stored, 10);
+        index = Number.isNaN(parsed) ? 0 : parsed + 1;
+        if (index > length - 1) index = 0;
+      }
+      setCookie(COOKIE_NAME, index);
+      return index;
+    }
+
+    async function start() {
+      const INDEX_URL = BASE + "frame/index.json";
+      let images;
+      try {
+        const res = await fetch(INDEX_URL, { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        images = await res.json();
+      } catch (err) {
+        msg.textContent = "Could not load image list: " + err.message;
+        return;
+      }
+      if (!Array.isArray(images) || images.length === 0) {
+        msg.textContent = "No images found.";
+        return;
+      }
+
+      // Entries like "frame/xxx.png" are relative to the site root
+      const urls = images.map(p => new URL(p, BASE).href);
+      const url = urls[nextIndex(urls.length)];
+      let current = null; // the image element currently displayed
+
+      function loadImage(url) {
+        return new Promise((resolve, reject) => {
+          const el = new Image();
+          el.onload = () => resolve(el);
+          el.onerror = () => reject(new Error("Failed to load " + url));
+          el.src = url;
+        });
+      }
+
+      // Scale to the largest size that still fits entirely inside the document
+      function layout() {
+        if (!current) return;
+        const { w: docW, h: docH } = getDocumentSize();
+        const imgW = current.naturalWidth;
+        const imgH = current.naturalHeight;
+        const scale = Math.min(docW / imgW, docH / imgH);
+        img.style.width = Math.round(imgW * scale) + "px";
+        img.style.height = Math.round(imgH * scale) + "px";
+        console.log(
+          `document: ${docW}x${docH} (${orientation(docW, docH)}), ` +
+          `image: ${imgW}x${imgH} (${orientation(imgW, imgH)})`
+        );
+      }
+
+      function display(el) {
+        current = el;
+        img.src = el.src;
+        layout();
+        msg.hidden = true;
+      }
+
+      window.addEventListener("resize", layout);
+
+      try {
+        display(await loadImage(url));
+      } catch (err) {
+        console.error(err);
+        msg.textContent = err.message;
+      }
+    }
+
+    start();
+  </script>
+</body>
+</html>
