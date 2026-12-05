@@ -148,3 +148,11 @@ resource "aws_s3_object" "zombo_korsche_image" {
   source       = "../zombo/kirsche_beach02.png"
   etag        = filemd5("../zombo/kirsche_beach02.png")
 }
+
+resource "aws_s3_object" "korsche_image_frame" {
+  content_type = "text/html"
+  bucket       = aws_s3_bucket.korsche.id
+  key          = "frame3.html"
+  source       = "frame3.html"
+  etag        = filemd5("frame3.html")
+}
